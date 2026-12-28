@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>לייקים מדויקים</title>
+<meta name="description" content="מדביקים קישור לציוץ ומקבלים את מספר הלייקים המדויק, לא המספר המעוגל שמוצג ב־X.">
+<meta name="theme-color" content="#0c0e11">
+<style>
+  :root{
+    --bg:#0c0e11;
+    --card:#12161b;
+    --line:#20262e;
+    --line-soft:#1a2027;
+    --txt:#e9edf2;
+    --dim:#8b97a6;
+    --accent:#ffd43b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background-color:var(--bg);
+    background-image:
+      linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size:28px 28px;
+    background-position:center top;
+    color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:28px 18px 40px;
+  }
+  main{max-width:620px;margin:0 auto}
+  header h1{
+    font-size:26px;margin:0 0 6px;letter-spacing:-.3px;font-weight:700;
+  }
+  header p{margin:0;color:var(--dim);font-size:15px;line-height:1.5}
+  .panel{margin-top:22px}
+  .row{display:flex;gap:8px;margin-bottom:10px}
+  input[type=text]{
+    flex:1;min-width:0;
+    background:#080a0d;border:1px solid var(--line);border-radius:12px;
+    padding:14px 14px;color:var(--txt);font-size:15px;
+    direction:ltr;text-align:left;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    outline:none;transition:border-color .15s;
+  }
+  input[type=text]::placeholder{color:#4c5763}
+  input[type=text]:focus{border-color:#3a4450}
+  .rm{
+    flex:0 0 44px;background:transparent;border:1px solid var(--line-soft);color:#6b7787;
+    border-radius:12px;font-size:20px;line-height:1;cursor:pointer;padding:0;
+  }
+  .rm:hover{color:#c3ccd8;border-color:#2c3540}
+  .actions{display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap}
+  button.primary{
+    background:var(--accent);color:#111;border:0;border-radius:12px;
+    padding:13px 26px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;
+  }
+  button.primary:disabled{opacity:.55;cursor:default}
+  button.ghost{
+    background:transparent;color:var(--dim);border:1px solid var(--line);
+    border-radius:12px;padding:12px 16px;font-size:14px;cursor:pointer;font-family:inherit;
+  }
+  button.ghost:hover{color:var(--txt);border-color:#2f3944}
+  .results{margin-top:22px;display:flex;flex-direction:column;gap:12px}
+  .card{
+    background:var(--card);border:1px solid var(--line-soft);border-radius:16px;
+    padding:16px 18px 14px;
+  }
+  .card.err{border-color:#3a2226;background:#161013}
+  .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .who{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:var(--dim);
+    direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .when{font-size:12px;color:#5d6875;white-space:nowrap}
+  .big{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px;flex-wrap:wrap}
+  .num{
+    font-size:clamp(40px,11vw,58px);font-weight:800;letter-spacing:-1.5px;
+    font-variant-numeric:tabular-nums;line-height:1.05;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  .unit{font-size:15px;color:var(--dim)}
+  .meta{font-size:13px;color:#6f7b89;margin-top:4px}
+  .delta{font-size:13px;margin-top:6px;color:var(--accent)}
+  .delta.zero{color:#5d6875}
+  .msg{font-size:15px;line-height:1.5;color:#ff9b9b}
+  .gap{
+    margin-top:22px;padding:12px 16px;border-radius:12px;
+    background:#141a10;border:1px solid #26331a;color:#c9e08a;font-size:15px;
+  }
+  footer{margin-top:26px;padding-top:18px;border-top:1px solid var(--line-soft)}
+  .auto{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--dim);cursor:pointer;user-select:none}
+  .auto input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+  .note{font-size:12.5px;line-height:1.6;color:#5d6875;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>לייקים מדויקים</h1>
+  </header>
+
+  <section class="panel">
+    <div id="rows"></div>
+    <div class="actions">
+      <button class="primary" id="check" type="button">בדוק</button>
+      <button class="ghost" id="add" type="button">+ ציוץ נוסף</button>
+    </div>
+  </section>
+
+  <section id="gap" class="gap" hidden></section>
+  <section id="results" class="results"></section>
+
+  <footer>
+    <label class="auto"><input type="checkbox" id="auto"> רענון אוטומטי כל 30 שניות</label>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var SOURCES = [
+    {
+      name: "fxtwitter",
+      url: function(id){ return "https://api.fxtwitter.com/i/status/" + id + "?_=" + Date.now(); },
+      parse: function(d){
+        if (!d || d.code !== 200 || !d.tweet) return null;
+        var t = d.tweet;
+        var a = t.author || {};
+        return {
+          likes: t.likes, retweets: t.retweets, replies: t.replies, views: t.views,
+          handle: a.screen_name || "", name: a.name || "", date: t.created_at || ""
+        };
+      }
+    },
+    {
+      name: "vxtwitter",
+      url: function(id){ return "https://api.vxtwitter.com/i/status/" + id; },
+      parse: function(d){
+        if (!d || typeof d.likes !== "number") return null;
+        return {
+          likes: d.likes, retweets: d.retweets, replies: d.replies, views: null,
+          handle: d.user_screen_name || "", name: d.user_name || "", date: d.date || ""
+        };
+      }
+    }
+  ];
+
+  var rowsEl = document.getElementById("rows");
+  var resultsEl = document.getElementById("results");
+  var gapEl = document.getElementById("gap");
+  var checkBtn = document.getElementById("check");
+  var addBtn = document.getElementById("add");
+  var autoBox = document.getElementById("auto");
+
+  var lastValues = {};   // id -> last exact count we showed
+  var currentIds = [];   // ids in display order
+  var timer = null;
+
+  function parseTweetId(raw){
+    var s = String(raw || "").trim();
+    if (!s) return null;
+    var m = s.match(/(?:status|statuses)\/(\d{5,25})/);
+    if (m) return m[1];
+    m = s.match(/^(\d{5,25})$/);
+    if (m) return m[1];
+    return null;
+  }
+
+  function fmt(n){
+    if (typeof n !== "number" || !isFinite(n)) return "—";
+    return n.toLocaleString("en-US");
+  }
+
+  function clock(d){
+    var t = d || new Date();
+    return t.toLocaleTimeString("he-IL", {hour12:false});
+  }
+
+  function addRow(value){
+    var wrap = document.createElement("div");
+    wrap.className = "row";
+
+    var input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "url";
+    input.spellcheck = false;
+    input.autocapitalize = "off";
+    input.autocomplete = "off";
+    input.placeholder = "https://x.com/\u2026/status/\u2026";
+    input.value = value || "";
+    input.addEventListener("keydown", function(e){ if (e.key === "Enter") run(); });
+    input.addEventListener("paste", function(){ setTimeout(run, 60); });
+
+    var rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "rm";
+    rm.setAttribute("aria-label", "הסר");
+    rm.textContent = "\u00d7";
+    rm.addEventListener("click", function(){
+      if (rowsEl.children.length > 1) wrap.remove();
+      else input.value = "";
+    });
+
+    wrap.appendChild(input);
+    wrap.appendChild(rm);
+    rowsEl.appendChild(wrap);
+    return input;
+  }
+
+  function fetchOne(id){
+    var i = 0;
+    function next(){
+      if (i >= SOURCES.length){
+        return Promise.resolve({error:true, id:id});
+      }
+      var src = SOURCES[i++];
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var to = ctrl ? setTimeout(function(){ ctrl.abort(); }, 12000) : null;
+      var opts = {cache:"no-store"};
+      if (ctrl) opts.signal = ctrl.signal;
+      return fetch(src.url(id), opts).then(function(res){
+        if (to) clearTimeout(to);
+        if (!res.ok) throw new Error("http " + res.status);
+        var ct = res.headers.get("content-type") || "";
+        if (ct.indexOf("json") === -1) throw new Error("not json");
+        return res.json();
+      }).then(function(data){
+        var out = src.parse(data);
+        if (!out || typeof out.likes !== "number") throw new Error("no data");
+        out.id = id;
+        out.source = src.name;
+        return out;
+      }).catch(function(){ return next(); });
+    }
+    return next();
+  }
+
+  function card(res){
+    var el = document.createElement("article");
+    el.className = "card";
+
+    if (res.error){
+      el.className = "card err";
+      var m = document.createElement("div");
+      m.className = "msg";
+      m.textContent = "לא הצלחתי לקרוא את הציוץ הזה. אולי הוא נמחק, או שהחשבון מוגן, או שהקישור לא תקין.";
+      el.appendChild(m);
+      return el;
+    }
+
+    var head = document.createElement("div");
+    head.className = "head";
+    var who = document.createElement("span");
+    who.className = "who";
+    who.textContent = res.handle ? "@" + res.handle : res.id;
+    var when = document.createElement("span");
+    when.className = "when";
+    when.textContent = "נכון ל־" + clock();
+    head.appendChild(who);
+    head.appendChild(when);
+
+    var big = document.createElement("div");
+    big.className = "big";
+    var num = document.createElement("span");
+    num.className = "num";
+    num.textContent = fmt(res.likes);
+    var unit = document.createElement("span");
+    unit.className = "unit";
+    unit.textContent = "לייקים";
+    big.appendChild(num);
+    big.appendChild(unit);
+
+    var meta = document.createElement("div");
+    meta.className = "meta";
+    var bits = [];
+    if (typeof res.retweets === "number") bits.push(fmt(res.retweets) + " ריטוויטים");
+    if (typeof res.replies === "number") bits.push(fmt(res.replies) + " תגובות");
+    if (typeof res.views === "number" && res.views !== null) bits.push(fmt(res.views) + " צפיות");
+    meta.textContent = bits.join(" \u00b7 ");
+
+    el.appendChild(head);
+    el.appendChild(big);
+    if (bits.length) el.appendChild(meta);
+
+    var prev = lastValues[res.id];
+    if (typeof prev === "number" && prev !== res.likes){
+      var d = document.createElement("div");
+      d.className = "delta";
+      var diff = res.likes - prev;
+      d.textContent = (diff > 0 ? "+" + fmt(diff) : fmt(diff)) + " מאז הבדיקה הקודמת";
+      el.appendChild(d);
+    }
+    lastValues[res.id] = res.likes;
+    return el;
+  }
+
+  function renderGap(list){
+    var ok = list.filter(function(r){ return !r.error; });
+    gapEl.hidden = true;
+    gapEl.textContent = "";
+    if (ok.length < 2) return;
+    var a = ok[0], b = ok[1];
+    var diff = Math.abs(a.likes - b.likes);
+    var lead = a.likes === b.likes ? null : (a.likes > b.likes ? a : b);
+    var txt;
+    if (!lead) txt = "תיקו: " + fmt(a.likes) + " לייקים כל אחד";
+    else {
+      var leadName = lead.handle ? "@" + lead.handle : "הראשון";
+      txt = "הפער: " + fmt(diff) + " לייקים. " + leadName + " מוביל.";
+    }
+    gapEl.textContent = txt;
+    gapEl.hidden = false;
+  }
+
+  function run(){
+    var inputs = Array.prototype.slice.call(rowsEl.querySelectorAll("input"));
+    var ids = [];
+    var bad = false;
+    inputs.forEach(function(inp){
+      var raw = inp.value.trim();
+      if (!raw) return;
+      var id = parseTweetId(raw);
+      if (!id){ bad = true; return; }
+      if (ids.indexOf(id) === -1) ids.push(id);
+    });
+
+    if (!ids.length){
+      resultsEl.textContent = "";
+      gapEl.hidden = true;
+      var el = document.createElement("article");
+      el.className = "card err";
+      var msg = document.createElement("div");
+      msg.className = "msg";
+      msg.textContent = bad ? "הקישור לא נראה כמו קישור לציוץ. צריך משהו כמו https://x.com/username/status/1234" : "תדביק קישור לציוץ קודם.";
+      el.appendChild(msg);
+      resultsEl.appendChild(el);
+      return Promise.resolve();
+    }
+
+    currentIds = ids;
+    checkBtn.disabled = true;
+    checkBtn.textContent = "בודק\u2026";
+
+    return Promise.all(ids.map(fetchOne)).then(function(list){
+      resultsEl.textContent = "";
+      list.forEach(function(r){ resultsEl.appendChild(card(r)); });
+      renderGap(list);
+    }).catch(function(){
+      resultsEl.textContent = "";
+      var el = document.createElement("article");
+      el.className = "card err";
+      var msg = document.createElement("div");
+      msg.className = "msg";
+      msg.textContent = "משהו נשבר בדרך. נסה שוב.";
+      el.appendChild(msg);
+      resultsEl.appendChild(el);
+    }).then(function(){
+      checkBtn.disabled = false;
+      checkBtn.textContent = "בדוק";
+    });
+  }
+
+  function startAuto(){
+    stopAuto();
+    if (!autoBox.checked) return;
+    timer = setInterval(function(){ if (currentIds.length) run(); }, 30000);
+  }
+  function stopAuto(){ if (timer){ clearInterval(timer); timer = null; } }
+
+  checkBtn.addEventListener("click", run);
+  addBtn.addEventListener("click", function(){
+    var inp = addRow("");
+    inp.focus();
+  });
+  autoBox.addEventListener("change", startAuto);
+
+  // prefill from ?url=... (repeatable)
+  var params = new URLSearchParams(window.location.search);
+  var pre = params.getAll("url");
+  if (pre.length){
+    pre.slice(0, 4).forEach(function(u, i){
+      if (i === 0) addRow(u); else addRow(u);
+    });
+    run();
+  } else {
+    addRow("");
+  }
+})();
+</script>
+</body>
+</html>
