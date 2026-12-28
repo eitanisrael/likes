@@ -199,6 +199,7 @@
     input.value = value || "";
     input.addEventListener("keydown", function(e){ if (e.key === "Enter") run(); });
     input.addEventListener("paste", function(){ setTimeout(run, 60); });
+    input.addEventListener("input", saveSoon);
 
     var rm = document.createElement("button");
     rm.type = "button";
@@ -208,6 +209,7 @@
     rm.addEventListener("click", function(){
       if (rowsEl.children.length > 1) wrap.remove();
       else input.value = "";
+      saveSoon();
     });
 
     wrap.appendChild(input);
@@ -321,7 +323,10 @@
     gapEl.hidden = false;
   }
 
+  var busy = false;
+
   function run(){
+    if (busy) return Promise.resolve();
     var inputs = Array.prototype.slice.call(rowsEl.querySelectorAll("input"));
     var ids = [];
     var bad = false;
@@ -347,6 +352,8 @@
     }
 
     currentIds = ids;
+    saveState();
+    busy = true;
     checkBtn.disabled = true;
     checkBtn.textContent = "בודק\u2026";
 
@@ -364,36 +371,76 @@
       el.appendChild(msg);
       resultsEl.appendChild(el);
     }).then(function(){
+      busy = false;
       checkBtn.disabled = false;
       checkBtn.textContent = "בדוק";
     });
   }
 
+  function hasLinks(){
+    return Array.prototype.some.call(rowsEl.querySelectorAll("input"), function(i){ return i.value.trim(); });
+  }
+
   function startAuto(){
     stopAuto();
     if (!autoBox.checked) return;
-    timer = setInterval(function(){ if (currentIds.length) run(); }, 30000);
+    timer = setInterval(function(){ if (hasLinks()) run(); }, 30000);
   }
   function stopAuto(){ if (timer){ clearInterval(timer); timer = null; } }
+
+  var STORE = "likes.state.v1";
+  var saveTimer = null;
+
+  function saveState(){
+    try{
+      var urls = Array.prototype.slice.call(rowsEl.querySelectorAll("input"))
+        .map(function(i){ return i.value.trim(); })
+        .filter(function(v){ return v; });
+      localStorage.setItem(STORE, JSON.stringify({urls: urls, auto: autoBox.checked}));
+    }catch(e){}
+  }
+  function saveSoon(){
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 400);
+  }
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(STORE);
+      if (!raw) return null;
+      var s = JSON.parse(raw) || {};
+      return {
+        urls: Array.isArray(s.urls) ? s.urls.slice(0, 4) : [],
+        auto: !!s.auto
+      };
+    }catch(e){ return null; }
+  }
 
   checkBtn.addEventListener("click", run);
   addBtn.addEventListener("click", function(){
     var inp = addRow("");
     inp.focus();
+    saveSoon();
   });
-  autoBox.addEventListener("change", startAuto);
+  autoBox.addEventListener("change", function(){ saveState(); startAuto(); });
 
-  // prefill from ?url=... (repeatable)
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden && autoBox.checked && hasLinks()) run();
+  });
+
+  // ?url=... (repeatable) wins; otherwise restore what was here last time
   var params = new URLSearchParams(window.location.search);
   var pre = params.getAll("url");
+  var saved = loadState();
   if (pre.length){
-    pre.slice(0, 4).forEach(function(u, i){
-      if (i === 0) addRow(u); else addRow(u);
-    });
-    run();
+    pre.slice(0, 4).forEach(function(u){ addRow(u); });
+  } else if (saved && saved.urls.length){
+    saved.urls.forEach(function(u){ addRow(u); });
   } else {
     addRow("");
   }
+  if (saved && saved.auto) autoBox.checked = true;
+  if (autoBox.checked) startAuto();
+  if (pre.length || (saved && saved.urls.length)) run();
 })();
 </script>
 <script data-goatcounter="https://eitanisrael.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
